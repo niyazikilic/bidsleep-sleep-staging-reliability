@@ -179,22 +179,3 @@ def discover_nights(base_dir):
                     "path": night_dir,
                 })
     return records
-
-
-if __name__ == "__main__":
-    base_dir = "./data/synthetic"
-    nights = discover_nights(base_dir)
-    print(f"Toplam {len(nights)} gece bulundu.")
-    print(f"Örnek: {nights[0]}")
-
-    # Ilk geceyi yukleyip test et
-    result = load_night(nights[0]["path"])
-    print(f"\nrecStart (Unix): {result['rec_start_unix']}")
-    print(f"Toplam epoch sayisi: {result['n_epochs']}")
-    print(f"\nHR verisi (ilk 5 satir):\n{result['hr_df'].head()}")
-    print(f"\nMotion verisi (ilk 5 satir):\n{result['motion_df'].head()}")
-    print(f"\nLabels (ilk 5 satir):\n{result['labels_df'].head()}")
-
-    # Epoch hizalamasi dogru mu kontrol et: her epoch'ta en az bir HR ornegi olmali
-    epochs_with_hr = result["hr_df"]["epoch"].nunique()
-    print(f"\nHR verisi olan epoch sayisi: {epochs_with_hr} / {result['n_epochs']}")

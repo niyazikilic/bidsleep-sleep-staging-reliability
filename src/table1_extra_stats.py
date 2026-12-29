@@ -31,23 +31,3 @@ def compute_table1_extra_stats(full_df, label_col="expert_label"):
         class_distribution.append({"Sleep Stage": name, "N epochs": n, "% of total": pct})
 
     return night_stats, pd.DataFrame(class_distribution), total_epochs
-
-
-if __name__ == "__main__":
-    import sys, os
-    results_dir = sys.argv[1] if len(sys.argv) > 1 else "./outputs"
-
-    full_df = pd.read_parquet(f"{results_dir}/full_feature_table_v15.parquet")
-    night_stats, class_dist_df, total_epochs = compute_table1_extra_stats(full_df)
-
-    print("=== Gece Istatistikleri ===")
-    for k, v in night_stats.items():
-        print(f"  {k}: {v}")
-
-    print(f"\n=== Sinif Dagilimi (toplam {total_epochs} epoch) ===")
-    print(class_dist_df.to_string(index=False))
-
-    out_dir = f"{results_dir}/final_submission_files"
-    os.makedirs(out_dir, exist_ok=True)
-    class_dist_df.to_csv(f"{out_dir}/Table1_class_distribution.csv", index=False)
-    print("\nKaydedildi.")

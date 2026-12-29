@@ -1,77 +1,73 @@
-# Reliability, personalization, and temporal post-processing in wearable-derived sleep staging
+# Evaluating the Reliability of Individual Sleep Staging Performance Across Multiple Nights
 
-Analysis code for the manuscript:
+Biomedical Physics & Engineering Express — manuscript BPEX-107528. **Revision reproducibility package, version 2.0.0.**
 
-> Kılıç N. Reliability, personalization, and temporal post-processing in wearable-derived sleep staging: a secondary analysis of a multi-night dataset. (Submitted to BMJ Open.)
+This repository reproduces the four-stage wearable sleep-staging analyses (Wake, Light, Deep, REM), including the random forest (RF), posterior-score HMM/Viterbi post-processing, repeated-night reliability, variance decomposition, cumulative training, and participant-specific calibration.
 
-This repository contains the analysis code used to produce all reported results, tables, and figures. It does not contain patient data.
+## Data and environment
 
-## Data
+The public dataset is available at https://doi.org/10.13026/rees-1092 (PhysioNet). Download and extract the dataset separately. The original run used the 1.0.0 directory; the cited 1.0.1 release updated the author list. Do not assume raw ZIP checksums are identical. The original normalized feature table contained 204,353 labelled epochs across 241 nights from 47 participants, including 197,965 complete epochs and 46 features. Do not upload subject-level records or predictions to the repository.
 
-This is a secondary analysis of a publicly available dataset:
+Original training environment: Python 3.13.18, NumPy 2.4.6, pandas 2.2.3, scikit-learn 1.6.1. The revision analysis also recorded pingouin 0.5.5 and statsmodels 0.15.0. The observed dependency versions from the successful verification runtime are recorded in requirements.txt. If a recorded version is unavailable, stop rather than silently replacing it. Install into a dedicated environment, not an active notebook running another experiment.
 
-> Song TA, Zhang Y, Zhou Z, Dutta J. A multi-night instantaneous heart rate and accelerometry dataset with EEG sleep stage labels (version 1.0.1). PhysioNet. https://doi.org/10.13026/rees-1092
+## Reproduction
 
-To reproduce the analysis, download the dataset from PhysioNet and place the extracted subject-night folders under `./data/` (or point `BASE_DIR` in `build_full_dataset.py` to your local copy).
+All commands assume the repository root as the current directory. Use a private, persistent work directory, e.g. a mounted Google Drive folder. Do not reuse a work directory from a different data file or software environment.
 
-## Environment
-
+```bash
+python -m pip install -r requirements.txt
+python run.py prepare --raw /path/to/extracted-dataset --data /private/features.parquet --work /private/work
+# Pilot: train only fold 0; CPU, not GPU.
+python run.py baseline --data /private/features.parquet --work /private/work --fold 0
+# Resume or complete all five folds.
+python run.py baseline --data /private/features.parquet --work /private/work
+python run.py analyses --data /private/features.parquet --work /private/work
+python run.py cumulative --data /private/features.parquet --work /private/work
+# First check K=0; then pilot one calibration fit; then resume all.
+python run.py personalisation --data /private/features.parquet --work /private/work --max-new-fits 0
+python run.py personalisation --data /private/features.parquet --work /private/work --max-new-fits 1
+python run.py personalisation --data /private/features.parquet --work /private/work --max-new-fits -1
 ```
-pip install -r requirements.txt
+
+Unnormalised K=7 sensitivity (separate work directory):
+
+```bash
+python run.py prepare --raw /path/to/extracted-dataset --data /private/features_unnorm.parquet --work /private/unnorm --unnormalised
+python run.py cumulative --data /private/features_unnorm.parquet --work /private/unnorm --k 7
 ```
 
-Developed and run with Python 3.13.15. See `requirements.txt` for exact package versions used to produce the results reported in the manuscript.
+Baseline fits use subject-wise GroupKFold, 150 trees, max depth 10, balanced class weights and seed 42. StandardScaler is fitted only on training epochs. Viterbi transitions and start probabilities are estimated only from training nights with Laplace alpha=1; decoding uses chronological epochs. The calibration protocol uses the last eligible night as test, the first K eligible nights as calibration, and weight 3 for calibration epochs. The 166 K=1–4 fits can be resumed; do not mix historical checkpoints with the portable run schema. Baseline checkpoints include training-only transition matrices and class counts.
 
-## Pipeline
+### Fresh-fold comparison
 
-All scripts are in the repository root (no `src/` subfolder). Run them in the following order; each step reads the output of the previous one from `./outputs/`.
+Run `python tests/compare_fold.py /private/work/results/R1_C01/checkpoints/fold_0.parquet /private/archive/fold_0.parquet` after the pilot. The archived prediction file is not distributed here.
 
-1. **`build_full_dataset.py`** — Loads raw subject-night folders (via `data_loader.py`, `feature_extraction.py`), applies the duration and completeness quality filters, removes epochs with an unknown reference label, consolidates the five AASM stages into four classes, and writes `./data/full_feature_table.parquet`.
-   *(Methods: Dataset and Participants; Reference Labels; Data Quality Filtering; Feature Extraction and Preprocessing.)*
+## Outputs
 
-2. **`per_night_final_model_evaluation.py`** — Trains the Random Forest classifier with five-fold subject-wise (GroupKFold) cross-validation and computes per-(participant, night) Cohen's kappa and macro-F1 for the final model. Writes `./outputs/per_night_final_model.csv`, which is a shared input for steps 3 and 4.
-   *(Methods: Model Architecture and Cross-Validation.)*
+| Manuscript item | Command / generated result |
+|---|---|
+| Table 1 (recording and label characteristics) | baseline/summarise: night statistics and class distribution. Demographics require source dataset metadata. |
+| Figure 1 / Table A1 | analyses: R2_C02 reliability and agreement bootstrap |
+| Figure 2 / ICC | analyses: mixed-model variance and ICC cluster bootstrap |
+| Table 2 | cumulative: normalized and K=7 unnormalised results |
+| Figure 3 | personalisation: variable sample and fixed cohort, paired comparisons |
+| Tables 3–4 | baseline/summarise: raw, moving mode, HMM, class-specific scores and confusion matrix |
+| Table 5 | analyses: prior-scaled HMM sensitivity |
+| Figure A1 | analyses: fixed cohort and single-reference sensitivity |
 
-3. **`reliability_comparison_v2.py`** — Analysis 1: computes the naive (overlapping-reference) and corrected (leave-N-out) reliability curves. Produces Figure 2.
-   *(Methods: Analysis 1.)*
+Raster figures are saved at 600 dpi, with vector PDFs. No overall titles are embedded in plots. Aggregate reference CSVs are in expected_results/ (not input training data).
 
-4. **`variability_analysis.py`** — Analysis 2: fits the mixed-effects model (night order as a fixed effect, random participant intercept) and the classical two-night ICC(1,1). Produces the variance-decomposition values reported in Results and Figure 3 (with `resultviz_figure2_variance.py`).
-   *(Methods: Analysis 2.)*
+## Reproduction verification (29 December 2026)
 
-5. **`cumulative_training_experiment.py`** — Analysis 3: limits the training partition to each participant's earliest K nights (K = 1–7) and re-evaluates performance. Produces Table 2 (with `table2_extra_column.py` adding the mean-nights-actually-used column).
-   *(Methods: Analysis 3.)*
+The verification used the original normalized and unnormalized v15 feature tables, in a separate Colab output directory. It did not overwrite the historical results.
 
-6. **`personalization_dose_response_v2.py`** — Analysis 4: adds 0–4 of a target participant's own earliest nights as weighted calibration data and re-evaluates on the held-out final night, for both the raw and HMM-smoothed model. Produces Figure 4 (with `figure4_personalization_standalone.py`).
-   *(Methods: Analysis 4.)*
+- **Baseline**: all five RF fits were trained anew. The 197,965 test epochs, labels and RF/HMM class predictions matched the archived predictions exactly. Maximum posterior difference across folds: 4.44e-16. Participant mean kappa was 0.301092 / 0.367917 and macro-F1 0.476323 / 0.539901 (RF / RF+HMM).
+- **Cumulative training**: all 35 K-by-fold fits (K=1–7) were repeated. Both participant-mean performance metrics and their bootstrap intervals matched the historical CSVs exactly (maximum difference 0.0).
+- **Unnormalized K=7 sensitivity**: all five fits were repeated. Kappa 0.265275 (0.243763–0.285710) and macro-F1 0.444099 (0.424352–0.462021) matched the archived values at the reported precision.
+- **Statistical analyses**: the complete analysis entry point ran successfully from the new OOF predictions, including ICC, variance decomposition, reliability/participant-cluster bootstrap, exploratory mixed models, prior-scaled emissions, fixed-cohort sensitivity and calibration weights. Figures 1, 2 and A1 were regenerated.
+- **Personalisation**: K=0 was checked for all 47 participants against the chronological OOF predictions. One K=1 calibration model was freshly trained; all epoch keys, labels, raw and smoothed predictions matched, maximum posterior difference 3.33e-16, transition and initial-probability difference zero. All 166 archived nonzero-K checkpoints were then validated individually (including Viterbi replay), the 213-row result table and all three aggregate summaries reproduced within absolute tolerance 1e-12, and Figure 3 regenerated. The other 165 calibration models were not fitted again in the verification run.
+- **Raw sensor preprocessing**: the feature extraction implementation is included, but the final verification began with the archived feature tables. Raw files were not reprocessed end-to-end in this verification. The archived normalized feature-table SHA-256 is 777a285093c657946fe35e9a5fd1292ff5331f9870dedd75003a86d298f1cbcc. A re-encoded parquet may differ in bytes despite equal rows; verify content and metadata rather than relying only on byte hashes.
+- **Table 3 intervals**: the portable entry point uses a fresh deterministic bootstrap RNG. The original notebook's historical RNG state gave slightly different CI endpoints. Point estimates agree exactly; the fresh-seed intervals must be reconciled with the final manuscript before publication.
+- The final unnormalized sensitivity uses K=7 only; no full unnormalized K curve was verified for the final cohort.
 
-7. **`hmm_smoothing.py`** + **`three_way_postprocessing_comparison.py`** — Analysis 5: compares raw predictions, the moving mode filter, and Hidden Markov Model / Viterbi decoding. Produces Table 3.
-   *(Methods: Analysis 5.)*
-
-8. **`per_class_performance.py`** — Computes per-class precision/recall/F1 and the confusion matrix for the final RF+HMM model. Produces Table 4.
-
-9. **`uncertainty_analysis.py`** — Shared utility providing the subject-clustered bootstrap confidence intervals used throughout Results (participants resampled as clusters, 1000–2000 iterations).
-   *(Methods: Statistical Analysis.)*
-
-10. **`signal_example_visualization.py`** — Produces Figure 1 (representative raw signals and night-to-night hypnogram variability).
-
-11. **`table1_extra_stats.py`** — Adds descriptive statistics to Table 1.
-
-## What is not included
-
-Earlier exploratory scripts that were superseded during the analysis (an initial naive-only reliability design without the leave-N-out correction; an abandoned leave-one-subject-out cross-validation scheme, later replaced by five-fold GroupKFold; earlier draft versions of the personalization and figure-generation scripts) are not included, to avoid confusion between draft and final analyses. The scripts listed above are the ones that produced the numbers reported in the manuscript.
-
-## Notes on reproducibility
-
-- All cross-validation is subject-wise (`GroupKFold`); no participant's nights appear in both the training and test partition of the same fold.
-- Random Forest hyperparameters were fixed in advance and not tuned.
-- Bootstrap and cross-validation procedures use fixed random seeds where set explicitly in each script; minor numerical differences may occur across package versions (see `requirements.txt`).
-- The trained models themselves are not included in this repository; re-running the pipeline retrains them from the public dataset.
-
-## License
-
-MIT License (see `LICENSE`).
-
-## Contact
-
-Niyazi Kılıç, Department of Electrical and Electronics Engineering, Faculty of Engineering, Istanbul University-Cerrahpaşa, Istanbul, Türkiye.
-Email: niyazi.kilic@iuc.edu.tr
+The fresh training and archived-checkpoint validation are distinct forms of verification. Aggregate reference results are provided; the underlying participant records and model checkpoints are not published.

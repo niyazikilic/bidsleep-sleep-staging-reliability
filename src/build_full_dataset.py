@@ -105,17 +105,3 @@ def build_full_dataset(base_dir, output_path=None, verbose=True, apply_quality_f
             print(f"\nKaydedildi: {output_path}")
 
     return full_df, errors, excluded_short, excluded_incomplete
-
-
-if __name__ == "__main__":
-    BASE_DIR = "./data/synthetic"
-    OUTPUT_PATH = "./data/full_feature_table.parquet"
-
-    full_df, errors, excluded_short, excluded_incomplete = build_full_dataset(BASE_DIR, OUTPUT_PATH)
-
-    print(f"\n=== OZET ===")
-    print(f"Toplam epoch sayisi: {len(full_df)}")
-    print(f"Katilimci sayisi: {full_df['subject'].nunique()}")
-    print(f"Katilimci basina ortalama gece: {full_df.groupby('subject')['night'].nunique().mean():.1f}")
-    print(f"\nUyku evresi dagilimi (expert_label):")
-    print(full_df['expert_label'].value_counts().sort_index())

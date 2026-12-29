@@ -95,32 +95,3 @@ def variance_decomposition(mixed_model_result):
         "icc_from_mixed_model": icc,
         "pct_variance_within_subject": 100 * var_within / (var_between + var_within),
     }
-
-
-if __name__ == "__main__":
-    per_night_df = pd.read_csv("./outputs/per_night_final_model.csv")
-
-    print("=== ICC Analizi (Kappa metrigi uzerinden) ===\n")
-    icc_result, min_nights = compute_icc(per_night_df, metric="kappa")
-    print(f"(Duyarlilik analizi: dengeli alt-kume kullanildi, katilimci basina {min_nights} gece)\n")
-    print(icc_result)
-
-    print("\n\n=== Karisik Etkili Model (mixedlm) ===\n")
-    mixed_result = fit_mixed_model(per_night_df, metric="kappa")
-    print(mixed_result.summary())
-
-    print("\n\n=== Varyans Ayristirmasi ===\n")
-    var_decomp = variance_decomposition(mixed_result)
-    for k, v in var_decomp.items():
-        print(f"  {k}: {v:.4f}")
-
-    print(f"\n\nYORUM: Varyansin %{var_decomp['pct_variance_within_subject']:.1f}'i "
-          f"kisi-ici (gece-gece) kaynakli, geri kalani kisiler-arasi farkliliktan geliyor.")
-    print("Bu sayi, makalenizin 'gece-gece degiskenlik onemli mi?' sorusuna dogrudan "
-          "istatistiksel cevap oluyor.")
-
-    # Sonuclari kaydet
-    var_decomp_df = pd.DataFrame([var_decomp])
-    var_decomp_df.to_csv("./outputs/variance_decomposition.csv", index=False)
-    icc_result.to_csv("./outputs/icc_results.csv", index=False)
-    print("\nSonuclar kaydedildi: outputs/variance_decomposition.csv, outputs/icc_results.csv")

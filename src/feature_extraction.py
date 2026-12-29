@@ -150,20 +150,3 @@ def build_epoch_feature_table(loaded_night, subject_id, night_id, window_size=11
 
     feat_df = feat_df.merge(labels_df, on="epoch", how="left")
     return feat_df
-
-
-if __name__ == "__main__":
-    from data_loader import discover_nights, load_night
-
-    base_dir = "./data/synthetic"
-    nights = discover_nights(base_dir)
-
-    # Ilk gece uzerinde test
-    night_info = nights[0]
-    loaded = load_night(night_info["path"])
-    feat_df = build_epoch_feature_table(loaded, night_info["subject"], night_info["night"])
-
-    print(f"Ozellik tablosu boyutu: {feat_df.shape}")
-    print(f"\nKolonlar:\n{list(feat_df.columns)}")
-    print(f"\nIlk 5 satir:\n{feat_df.head()}")
-    print(f"\nEksik deger sayisi:\n{feat_df.isna().sum()[feat_df.isna().sum() > 0]}")

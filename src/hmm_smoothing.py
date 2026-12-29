@@ -21,7 +21,6 @@ from sklearn.model_selection import GroupKFold
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.preprocessing import StandardScaler
 from sklearn.metrics import cohen_kappa_score, f1_score
-from hmmlearn import hmm
 import warnings
 warnings.filterwarnings("ignore")
 
@@ -194,24 +193,3 @@ def bootstrap_improvement_ci(results_df, metric_pair=("kappa_hmm", "kappa_raw"),
         "ci_upper": np.percentile(boot_diffs, 97.5),
         "meets_threshold_0.02": point_diff >= 0.02 and np.percentile(boot_diffs, 2.5) > 0,
     }
-
-
-if __name__ == "__main__":
-    from cumulative_training_experiment import get_feature_cols
-
-    full_df = pd.read_parquet("./data/full_feature_table.parquet")
-    feature_cols = get_feature_cols(full_df)
-
-    print("=== RF (HAM) vs RF+HMM/Viterbi Karsilastirmasi ===\n")
-    results_df = run_rf_with_hmm_comparison(full_df, feature_cols)
-
-    print("\n=== Ozet ===")
-    print(results_df[["kappa_raw", "kappa_hmm", "f1_macro_raw", "f1_macro_hmm"]].mean())
-
-    ci_result = bootstrap_improvement_ci(results_df)
-    print(f"\nKappa iyilesmesi (HMM - RAW): {ci_result['point_diff']:.4f}")
-    print(f"%95 GA: [{ci_result['ci_lower']:.4f}, {ci_result['ci_upper']:.4f}]")
-    print(f"Onceden belirlenen esigi (>=0.02, anlamli) karsiliyor mu: {ci_result['meets_threshold_0.02']}")
-
-    results_df.to_csv("./outputs/hmm_comparison_raw.csv", index=False)
-    print("\nSonuclar kaydedildi.")

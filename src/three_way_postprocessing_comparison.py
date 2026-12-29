@@ -154,29 +154,3 @@ def bootstrap_pairwise_ci(results_df, metric_a, metric_b, n_boot=1000, ci=0.95, 
         "ci_upper": np.percentile(boot_diffs, 100*(1-alpha/2)),
         "excludes_zero": (np.percentile(boot_diffs, 100*alpha/2) > 0) or (np.percentile(boot_diffs, 100*(1-alpha/2)) < 0),
     }
-
-
-if __name__ == "__main__":
-    from cumulative_training_experiment import get_feature_cols
-
-    full_df = pd.read_parquet("./data/full_feature_table.parquet")
-    feature_cols = get_feature_cols(full_df)
-
-    print("=== UC YONLU KARSILASTIRMA: RF-Ham vs Mode-Filter vs HMM ===\n")
-    results_df = run_three_way_comparison(full_df, feature_cols,
-                                            checkpoint_dir="/tmp/three_way_ckpt")
-
-    print("\n=== Ozet (ortalama) ===")
-    print(results_df[["kappa_raw", "kappa_mode", "kappa_hmm",
-                        "f1_macro_raw", "f1_macro_mode", "f1_macro_hmm"]].mean())
-
-    print("\n=== Ikili Karsilastirmalar (Kappa, bootstrap %95 GA) ===")
-    for a, b, name in [("kappa_mode", "kappa_raw", "Mode-Filter vs Ham"),
-                        ("kappa_hmm", "kappa_raw", "HMM vs Ham"),
-                        ("kappa_hmm", "kappa_mode", "HMM vs Mode-Filter")]:
-        ci = bootstrap_pairwise_ci(results_df, a, b, n_boot=200)
-        sig = "ANLAMLI" if ci["excludes_zero"] else "anlamli degil"
-        print(f"{name}: {ci['point_diff']:.4f} [{ci['ci_lower']:.4f}, {ci['ci_upper']:.4f}] -> {sig}")
-
-    results_df.to_csv("./outputs/three_way_comparison_raw.csv", index=False)
-    print("\nKaydedildi.")

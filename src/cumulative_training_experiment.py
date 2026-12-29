@@ -152,19 +152,3 @@ def cluster_bootstrap_ci_by_k(results_df, metric="kappa", n_boot=1000, ci=0.95, 
             f"{metric}_ci_upper": np.percentile(boot_means, 97.5),
         })
     return pd.DataFrame(summary).sort_values("k")
-
-
-if __name__ == "__main__":
-    full_df = pd.read_parquet("./data/full_feature_table.parquet")
-
-    print("=== RQ2: KUMULATIF EGITIM VERISI BUYUKLUGU DENEYI (net tanimli) ===\n")
-    results_df = cumulative_training_experiment(full_df, k_values=range(1, 4))  # sentetik veri az gece icerdigi icin kucuk aralik
-
-    results_df.to_csv("./outputs/cumulative_training_raw.csv", index=False)
-
-    summary_kappa = cluster_bootstrap_ci_by_k(results_df, metric="kappa", n_boot=200)
-    print("\n=== Kappa (K'ya gore, %95 GA ile) ===")
-    print(summary_kappa.to_string(index=False))
-
-    summary_kappa.to_csv("./outputs/cumulative_training_summary.csv", index=False)
-    print("\nSonuclar kaydedildi.")

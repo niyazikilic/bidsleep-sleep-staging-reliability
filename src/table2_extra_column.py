@@ -47,17 +47,3 @@ def compute_avg_training_nights_per_k(full_df, k_values=range(1, 8), n_splits=5)
         })
 
     return pd.DataFrame(results)
-
-
-if __name__ == "__main__":
-    import sys, os
-    results_dir = sys.argv[1] if len(sys.argv) > 1 else "./outputs"
-
-    full_df = pd.read_parquet(f"{results_dir}/full_feature_table_v15.parquet")
-    table = compute_avg_training_nights_per_k(full_df)
-    print(table.to_string(index=False))
-
-    out_dir = f"{results_dir}/final_submission_files"
-    os.makedirs(out_dir, exist_ok=True)
-    table.to_csv(f"{out_dir}/Table2_avg_training_nights.csv", index=False)
-    print("\nKaydedildi.")
